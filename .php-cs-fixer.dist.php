@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 $finder = PhpCsFixer\Finder::create()
     ->in(__DIR__)
-    ->exclude(['vendor', 'node_modules', 'runtime', 'build', 'web/assets', 'web/app', 'tests/_output', 'config/local'])
+    ->exclude(['vendor', 'node_modules', 'runtime', 'build', 'web/assets', 'web/app', 'tests/_output', 'tests/_support/_generated', 'config/local'])
     ->name('*.php')
     ->notName('.php-cs-fixer.dist.php');
 
