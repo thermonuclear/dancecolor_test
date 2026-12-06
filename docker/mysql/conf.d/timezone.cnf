@@ -1,0 +1,4 @@
+[mysqld]
+# MSK = UTC+3, без перехода на летнее время. Именная зона Europe/Moscow
+# выставляется сессионно в конфиге соединения Yii (см. config/db.php).
+default-time-zone=+03:00
