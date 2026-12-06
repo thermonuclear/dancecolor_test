@@ -1,0 +1,26 @@
+# Зависимости и сборки
+/vendor/
+/node_modules/
+/web/assets/
+/web/app/
+/runtime/
+/storage/
+/build/
+/.php-cs-fixer.cache
+/.phpunit.result.cache
+
+# Локальные секреты и конфиги
+/.env
+/config/local/*
+!/config/local/.gitkeep
+
+# Тестовые артефакты
+/tests/_output/
+/tests/_support/_generated/
+
+# Системные файлы
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db

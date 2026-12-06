@@ -1,0 +1,14 @@
+parameters:
+    level: 8
+    paths:
+        - config
+        - controllers
+        - dto
+        - forms
+        - models
+        - repositories
+        - services
+    excludePaths:
+        - config/local/*
+    checkMissingIterableValueType: true
+    tmpDir: build/phpstan
