@@ -14,12 +14,14 @@
         }
     ],
     "require-dev": {
-        "yiisoft/yii2-debug": "^2.0.23",
         "codeception/codeception": "^5.0",
-        "codeception/module-yii2": "^1.1",
         "codeception/module-asserts": "^2.0",
+        "codeception/module-phpbrowser": "^3.0",
+        "codeception/module-rest": "^3.0",
+        "codeception/module-yii2": "^1.1",
         "friendsofphp/php-cs-fixer": "^3.75",
-        "phpstan/phpstan": "^2.1"
+        "phpstan/phpstan": "^2.1",
+        "yiisoft/yii2-debug": "^2.0.23"
     },
     "autoload": {
         "psr-4": {

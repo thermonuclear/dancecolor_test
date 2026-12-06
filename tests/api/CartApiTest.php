@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace app\tests\api;
+
+use app\tests\ApiTester;
+use Codeception\Test\Unit;
+
+/**
+ * Матрица 15–18: сквозные сценарии API и ошибки.
+ */
+final class CartApiTest extends Unit
+{
+    protected ApiTester $tester;
+
+    protected function _inject(ApiTester $tester): void
+    {
+        $this->tester = $tester;
+    }
+
+    public function testFullCalculationWithAllRules(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'customer_id' => 1,
+            'promocode' => 'BIG20',
+            'delivery' => 'standard',
+            'items' => [
+                ['product_id' => 1, 'qty' => 4],
+                ['product_id' => 8, 'qty' => 1],
+            ],
+        ]);
+
+        $this->tester->seeResponseCodeIs(200);
+        $this->tester->seeResponseIsJson();
+        /** @var array<string, mixed> $response */
+        $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(11950, $response['subtotal']);
+        $this->assertSame(35, $response['lines'][0]['discount_percent']);
+        $this->assertSame(6474, $response['lines'][0]['line_total']);
+        $this->assertSame(25, $response['lines'][1]['discount_percent']);
+        $this->assertSame(1493, $response['lines'][1]['line_total']);
+        $this->assertTrue($response['lines'][2]['is_gift']);
+        $this->assertSame(0, $response['lines'][2]['line_total']);
+        $this->assertSame(7967, $response['items_total']);
+        $this->assertSame(0, $response['delivery']['cost']);
+        $this->assertTrue($response['delivery']['is_free']);
+        $this->assertSame(10, $response['gift']['product_id']);
+        $this->assertTrue($response['promo']['applied']);
+        $this->assertSame(7967, $response['total']);
+        $this->assertSame([6474, 1493], array_column($response['payments'], 'amount'));
+        $this->assertSame(
+            $response['total'],
+            array_sum(array_column($response['payments'], 'amount')),
+        );
+        $this->assertSame('RUB', $response['currency']);
+    }
+
+    public function testValidationErrors(): void
+    {
+        $validItem = ['product_id' => 1, 'qty' => 1];
+        $cases = [
+            ['delivery' => 'standard', 'items' => []],
+            ['delivery' => 'standard', 'items' => [['product_id' => 999, 'qty' => 1]]],
+            ['delivery' => 'standard', 'items' => [['product_id' => 1, 'qty' => 0]]],
+            ['delivery' => 'standard', 'customer_id' => 999, 'items' => [$validItem]],
+            ['delivery' => 'rocket', 'items' => [$validItem]],
+            ['delivery' => 'standard', 'items' => [['product_id' => 10, 'qty' => 1]]],
+            ['delivery' => 'standard', 'promocode' => 'NOSUCH', 'items' => [$validItem]],
+        ];
+
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        foreach ($cases as $case) {
+            $this->tester->sendPost('/api/cart/calculate', $case);
+            $this->tester->seeResponseCodeIs(422);
+            $this->tester->seeResponseIsJson();
+            /** @var array<string, mixed> $response */
+            $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+            $this->assertArrayHasKey('error', $response);
+            $this->assertArrayHasKey('code', $response['error']);
+            $this->assertArrayHasKey('message', $response['error']);
+            $this->assertArrayHasKey('details', $response['error']);
+        }
+    }
+
+    public function testDuplicateProductIdsAreMerged(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'delivery' => 'standard',
+            'items' => [
+                ['product_id' => 1, 'qty' => 2],
+                ['product_id' => 1, 'qty' => 3],
+            ],
+        ]);
+
+        $this->tester->seeResponseCodeIs(200);
+        /** @var array<string, mixed> $response */
+        $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertCount(2, $response['lines']);
+        $this->assertSame(1, $response['lines'][0]['product_id']);
+        $this->assertSame(5, $response['lines'][0]['qty']);
+        $this->assertSame(12450, $response['subtotal']);
+    }
+
+    public function testPromocodeBelowMinimumReportsShortfall(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'promocode' => 'BIG20',
+            'delivery' => 'standard',
+            'items' => [['product_id' => 13, 'qty' => 10]],
+        ]);
+
+        $this->tester->seeResponseCodeIs(200);
+        /** @var array<string, mixed> $response */
+        $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertFalse($response['promo']['applied']);
+        $this->assertSame('min_order_amount', $response['promo']['reason']);
+        $this->assertSame(1510, $response['promo']['shortfall']);
+    }
+
+    public function testCatalog(): void
+    {
+        $this->tester->sendGet('/api/catalog');
+
+        $this->tester->seeResponseCodeIs(200);
+        $this->tester->seeResponseIsJson();
+        /** @var array<string, mixed> $response */
+        $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertCount(15, $response['products']);
+        $this->assertSame(30, $response['products'][0]['promotion_percent']);
+        $this->assertSame([3, 5], array_column($response['products'][0]['categories'], 'id'));
+        $this->assertSame(15, $response['products'][6]['promotion_percent']);
+        $this->assertSame(0, $response['products'][9]['promotion_percent']);
+        $this->assertSame(0, $response['products'][11]['promotion_percent']);
+        $this->assertCount(2, $response['customers']);
+        $this->assertSame(300, $response['delivery']['standard']['cost']);
+        $this->assertSame(5000, $response['delivery']['standard']['free_threshold']);
+        $this->assertSame(600, $response['delivery']['express']['cost']);
+        $this->assertSame(7000, $response['thresholds']['gift']);
+        $this->assertSame(5, $response['registered_discount_percent']);
+        $this->assertSame('RUB', $response['currency']);
+    }
+
+    public function testUnknownRouteReturnsJson404(): void
+    {
+        $this->tester->sendGet('/api/unknown');
+
+        $this->tester->seeResponseCodeIs(404);
+        $this->tester->seeResponseIsJson();
+        $this->tester->seeResponseContainsJson(['error' => ['code' => 'not_found']]);
+    }
+}

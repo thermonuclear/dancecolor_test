@@ -2,6 +2,7 @@ parameters:
     level: 8
     scanFiles:
         - tests/yii-constants.php
+        - vendor/yiisoft/yii2/Yii.php
     paths:
         - config
         - controllers

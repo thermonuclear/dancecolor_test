@@ -2,5 +2,8 @@ actor: ApiTester
 modules:
     enabled:
         - Asserts
-        - Yii2:
-            configFile: 'config/test.php'
+        - PhpBrowser:
+            url: http://nginx
+        - REST:
+            depends: PhpBrowser
+            url: /

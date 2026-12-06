@@ -2,6 +2,17 @@
 
 declare(strict_types=1);
 
+use app\controllers\JsonErrorHandler;
+use app\repositories\CatalogRepository;
+use app\repositories\CatalogRepositoryInterface;
+use app\repositories\CustomerRepository;
+use app\repositories\CustomerRepositoryInterface;
+use app\repositories\PromocodeRepository;
+use app\repositories\PromocodeRepositoryInterface;
+use app\repositories\PromotionRepository;
+use app\repositories\PromotionRepositoryInterface;
+use app\repositories\SettingsRepository;
+use app\repositories\SettingsRepositoryInterface;
 use yii\debug\Module as DebugModule;
 use yii\helpers\ArrayHelper;
 
@@ -18,15 +29,33 @@ $config = [
     'runtimePath' => dirname(__DIR__) . '/runtime',
     'language' => 'ru-RU',
     'timeZone' => 'Europe/Moscow',
+    'container' => [
+        'singletons' => [
+            CatalogRepositoryInterface::class => CatalogRepository::class,
+            CustomerRepositoryInterface::class => CustomerRepository::class,
+            PromocodeRepositoryInterface::class => PromocodeRepository::class,
+            PromotionRepositoryInterface::class => PromotionRepository::class,
+            SettingsRepositoryInterface::class => SettingsRepository::class,
+        ],
+    ],
     'components' => [
         'request' => [
             'cookieValidationKey' => getenv('COOKIE_VALIDATION_KEY') ?: '',
             'csrfCookie' => ['httpOnly' => true],
+            'parsers' => [
+                'application/json' => yii\web\JsonParser::class,
+            ],
         ],
         'db' => $db,
         'response' => ['format' => yii\web\Response::FORMAT_HTML],
-        'errorHandler' => [
-            'errorAction' => null,
+        'errorHandler' => ['class' => JsonErrorHandler::class],
+        'urlManager' => [
+            'enablePrettyUrl' => true,
+            'showScriptName' => false,
+            'rules' => [
+                'POST api/cart/calculate' => 'api/calculate',
+                'GET api/catalog' => 'api/catalog',
+            ],
         ],
         'log' => [
             'traceLevel' => YII_DEBUG ? 3 : 0,
