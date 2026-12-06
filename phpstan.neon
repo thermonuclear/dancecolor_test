@@ -1,5 +1,7 @@
 parameters:
     level: 8
+    scanFiles:
+        - tests/yii-constants.php
     paths:
         - config
         - controllers
@@ -10,5 +12,4 @@ parameters:
         - services
     excludePaths:
         - config/local/*
-    checkMissingIterableValueType: true
     tmpDir: build/phpstan
