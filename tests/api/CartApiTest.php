@@ -6,6 +6,10 @@ namespace app\tests\api;
 
 use app\tests\ApiTester;
 use Codeception\Test\Unit;
+use DateTimeImmutable;
+use DateTimeZone;
+use Yii;
+use yii\console\Application;
 
 /**
  * Матрица 15–18: сквозные сценарии API и ошибки.
@@ -17,6 +21,47 @@ final class CartApiTest extends Unit
     protected function _inject(ApiTester $tester): void
     {
         $this->tester = $tester;
+    }
+
+    protected function _before(): void
+    {
+        // API-тесты ходят по HTTP, поэтому приложение в процессе теста может быть не создано.
+        if (Yii::$app === null) {
+            new Application(require dirname(__DIR__, 2) . '/config/console.php');
+        }
+
+        // Даты в сиде заданы относительно дня миграции: на долгоживущем томе акции
+        // и промокоды просрочатся. Нормализуем их к текущему дню теми же окнами, что в сиде.
+        $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Moscow'));
+        $day = static fn (int $offset): string => $now->modify(($offset >= 0 ? '+' : '') . $offset . ' days')->format('Y-m-d');
+        $db = Yii::$app->db;
+
+        // Действующие: -30…+30; будущая акция: +10…+40; прошедшая: -40…-10.
+        $db->createCommand()->update(
+            'promotion',
+            ['date_from' => $day(-30), 'date_to' => $day(30)],
+            ['id' => [1, 2, 3, 4, 5, 6]],
+        )->execute();
+        $db->createCommand()->update(
+            'promotion',
+            ['date_from' => $day(10), 'date_to' => $day(40)],
+            ['id' => 7],
+        )->execute();
+        $db->createCommand()->update(
+            'promotion',
+            ['date_from' => $day(-40), 'date_to' => $day(-10)],
+            ['id' => 8],
+        )->execute();
+        $db->createCommand()->update(
+            'promocode',
+            ['date_from' => $day(-30), 'date_to' => $day(30)],
+            ['id' => [1, 2]],
+        )->execute();
+        $db->createCommand()->update(
+            'promocode',
+            ['date_from' => $day(-40), 'date_to' => $day(-10)],
+            ['id' => 3],
+        )->execute();
     }
 
     public function testFullCalculationWithAllRules(): void
@@ -84,6 +129,48 @@ final class CartApiTest extends Unit
             $this->assertArrayHasKey('message', $response['error']);
             $this->assertArrayHasKey('details', $response['error']);
         }
+    }
+
+    public function testQtyAtLimitIsAccepted(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'delivery' => 'standard',
+            'items' => [['product_id' => 1, 'qty' => 100]],
+        ]);
+
+        $this->tester->seeResponseCodeIs(200);
+        $this->tester->seeResponseIsJson();
+        /** @var array<string, mixed> $response */
+        $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(100, $response['lines'][0]['qty']);
+    }
+
+    public function testQtyAboveLimitIsRejected(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'delivery' => 'standard',
+            'items' => [['product_id' => 1, 'qty' => 101]],
+        ]);
+
+        $this->tester->seeResponseCodeIs(422);
+        $this->tester->seeResponseIsJson();
+    }
+
+    public function testMergedDuplicateQtyAboveLimitIsRejected(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'delivery' => 'standard',
+            'items' => [
+                ['product_id' => 1, 'qty' => 60],
+                ['product_id' => 1, 'qty' => 60],
+            ],
+        ]);
+
+        $this->tester->seeResponseCodeIs(422);
+        $this->tester->seeResponseIsJson();
     }
 
     public function testDuplicateProductIdsAreMerged(): void

@@ -8,7 +8,8 @@ declare(strict_types=1);
 $config = require __DIR__ . '/web.php';
 
 $config['id'] = 'dancecolor-test';
-$config['components']['request']['cookieValidationKey'] = 'codeception-test-key';
+// Тестовый ключ валидации cookie — не секрет, фолбэк нужен только для запуска тестов.
+$config['components']['request']['cookieValidationKey'] = getenv('COOKIE_VALIDATION_KEY_TEST') ?: 'codeception-test-key';
 $config['components']['request']['enableCsrfValidation'] = false;
 $config['components']['request']['parsers'] = [
     'application/json' => yii\web\JsonParser::class,
