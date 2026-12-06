@@ -9,7 +9,7 @@ use app\models\Promocode;
 /**
  * Запросы промокодов.
  */
-final class PromocodeRepository
+final class PromocodeRepository implements PromocodeRepositoryInterface
 {
     /**
      * Промокод по коду (точное совпадение).

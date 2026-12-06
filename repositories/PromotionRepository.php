@@ -10,7 +10,7 @@ use DateTimeImmutable;
 /**
  * Запросы акций категорий: только действующие на момент расчёта.
  */
-final class PromotionRepository
+final class PromotionRepository implements PromotionRepositoryInterface
 {
     /**
      * Максимальный действующий процент по каждой категории.

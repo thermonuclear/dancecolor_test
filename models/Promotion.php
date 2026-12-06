@@ -47,6 +47,16 @@ final class Promotion extends ActiveRecord
     }
 
     /**
+     * Действует ли акция на дату $now (границы включительно).
+     */
+    public function isActiveAt(DateTimeImmutable $now): bool
+    {
+        $day = $now->format('Y-m-d');
+
+        return $day >= $this->date_from && $day <= $this->date_to;
+    }
+
+    /**
      * Акции, действующие на дату $now (границы включительно).
      */
     public static function findActiveAt(DateTimeImmutable $now): ActiveQuery

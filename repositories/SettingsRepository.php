@@ -9,7 +9,7 @@ use app\models\Setting;
 /**
  * Настройки расчёта: читаются один раз за запрос.
  */
-final class SettingsRepository
+final class SettingsRepository implements SettingsRepositoryInterface
 {
     /**
      * @var array<string, string>|null

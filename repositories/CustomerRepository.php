@@ -9,7 +9,7 @@ use app\models\Customer;
 /**
  * Запросы покупателей.
  */
-final class CustomerRepository
+final class CustomerRepository implements CustomerRepositoryInterface
 {
     /**
      * Покупатель по id.

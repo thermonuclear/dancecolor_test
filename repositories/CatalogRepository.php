@@ -11,7 +11,7 @@ use app\models\Product;
 /**
  * Запросы каталога: товары с категориями и юрлицами без N+1.
  */
-final class CatalogRepository
+final class CatalogRepository implements CatalogRepositoryInterface
 {
     /**
      * Товары по id с жадной загрузкой категорий и юрлиц, индексированы по id.
