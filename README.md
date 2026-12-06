@@ -33,7 +33,7 @@ docker compose exec -T php vendor/bin/phpstan analyse --no-progress
 docker compose exec -T php vendor/bin/php-cs-fixer fix --dry-run --using-cache=no
 ```
 
-Отдельно: `make fix` (автоисправление стиля), `make migrate`, `make shell`, `make logs`. Результат на момент написания: 31 тест / 167 assertion, PHPStan level 8 без ошибок, CS-Fixer — 0 из 62 файлов.
+Отдельно: `make fix` (автоисправление стиля), `make migrate`, `make shell`, `make logs`. Результат на момент написания: 34 теста / 177 assertion, PHPStan level 8 без ошибок, CS-Fixer — 0 из 62 файлов.
 
 ## API
 
