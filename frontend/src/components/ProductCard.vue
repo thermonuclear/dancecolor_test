@@ -11,12 +11,15 @@ const emit = defineEmits(['add'])
 
 <template>
   <article class="product-card" :class="{ 'product-card--gift': product.is_gift }">
-    <div class="product-card__top">
-      <span v-if="product.is_gift" class="badge badge--gift">Подарок</span>
-      <span v-else-if="product.promotion_percent > 0" class="badge badge--sale">
-        −{{ product.promotion_percent }}%
-      </span>
-      <span v-else class="badge badge--plain">Без акции</span>
+    <div class="product-card__visual">
+      <span class="product-card__letter">{{ product.name.charAt(0) }}</span>
+      <div class="product-card__top">
+        <span v-if="product.is_gift" class="badge badge--gift">Подарок</span>
+        <span v-else-if="product.promotion_percent > 0" class="badge badge--sale">
+          −{{ product.promotion_percent }}%
+        </span>
+        <span v-else class="badge badge--plain">Без акции</span>
+      </div>
     </div>
 
     <h3 class="product-card__name">{{ product.name }}</h3>
