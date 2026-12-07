@@ -71,16 +71,38 @@ final class CartRequestForm extends Model
     }
 
     /**
-     * Коды промокодов хранятся в верхнем регистре.
+     * Коды промокодов хранятся в верхнем регистре; нескалярные значения отклоняются заранее.
      */
     public function beforeValidate(): bool
     {
+        $this->guardRawTypes();
+
         if (is_string($this->promocode)) {
             $code = strtoupper(trim($this->promocode));
             $this->promocode = $code === '' ? null : $code;
         }
 
         return parent::beforeValidate();
+    }
+
+    /**
+     * Пустые контейнеры и пустая строка не должны пропускаться правилами с skipOnEmpty.
+     */
+    private function guardRawTypes(): void
+    {
+        if ($this->customer_id !== null && !is_scalar($this->customer_id)) {
+            $this->addError('customer_id', 'Некорректный идентификатор покупателя');
+        } elseif ($this->customer_id === '') {
+            $this->addError('customer_id', 'Некорректный идентификатор покупателя');
+        }
+
+        if ($this->promocode !== null && !is_scalar($this->promocode)) {
+            $this->addError('promocode', 'Некорректный промокод');
+        }
+
+        if ($this->delivery !== null && !is_scalar($this->delivery)) {
+            $this->addError('delivery', 'Некорректный способ доставки');
+        }
     }
 
     /**

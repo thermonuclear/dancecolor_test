@@ -165,6 +165,53 @@ final class CartApiTest extends Unit
     }
 
     /**
+     * Пустые контейнеры и пустая строка отклоняются валидацией до попадания в DTO.
+     */
+    public function testEmptyContainersAreRejected(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+
+        /** @var list<array{string, string}> $invalid */
+        $invalid = [
+            ['{"customer_id":[],"delivery":"standard","items":[{"product_id":1,"qty":1}]}', 'customer_id'],
+            ['{"customer_id":{},"delivery":"standard","items":[{"product_id":1,"qty":1}]}', 'customer_id'],
+            ['{"customer_id":"","delivery":"standard","items":[{"product_id":1,"qty":1}]}', 'customer_id'],
+            ['{"promocode":[],"delivery":"standard","items":[{"product_id":1,"qty":1}]}', 'promocode'],
+            ['{"promocode":{},"delivery":"standard","items":[{"product_id":1,"qty":1}]}', 'promocode'],
+            ['{"delivery":[],"items":[{"product_id":1,"qty":1}]}', 'delivery'],
+            ['{"delivery":{},"items":[{"product_id":1,"qty":1}]}', 'delivery'],
+        ];
+
+        foreach ($invalid as [$body, $field]) {
+            $this->tester->sendPost('/api/cart/calculate', $body);
+
+            $this->tester->seeResponseCodeIs(422);
+            $this->tester->seeResponseIsJson();
+            /** @var array<string, mixed> $response */
+            $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+            $this->assertSame('validation_failed', $response['error']['code']);
+            $this->assertArrayHasKey($field, $response['error']['details']);
+        }
+
+        // null и числовая строка customer_id остаются допустимыми.
+        /** @var list<array{string, int}> $valid */
+        $valid = [
+            ['{"customer_id":null,"delivery":"standard","items":[{"product_id":1,"qty":1}]}', 30],
+            ['{"customer_id":"1","delivery":"standard","items":[{"product_id":1,"qty":1}]}', 35],
+        ];
+
+        foreach ($valid as [$body, $discount]) {
+            $this->tester->sendPost('/api/cart/calculate', $body);
+
+            $this->tester->seeResponseCodeIs(200);
+            /** @var array<string, mixed> $response */
+            $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame($discount, $response['lines'][0]['discount_percent']);
+        }
+    }
+
+    /**
      * Числовая строка customer_id остаётся допустимой.
      */
     public function testNumericStringCustomerIdIsAccepted(): void

@@ -12,7 +12,7 @@ use yii\web\HttpException;
 use yii\web\Response;
 
 /**
- * Единый JSON-ответ об ошибках: 422/404/500 в формате {error: {code, message, details?}}.
+ * Единый JSON-ответ об ошибках: 404/405/422/500 в формате {error: {code, message, details?}}.
  */
 final class JsonErrorHandler extends ErrorHandler
 {
