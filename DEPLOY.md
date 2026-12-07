@@ -26,25 +26,15 @@
 
 ## (б) Shared-хостинг
 
-Стек: PHP ≥ 8.2 (проверено на 8.5), MySQL 8, Apache/Nginx с PHP-FPM. Убедитесь, что включены расширения `pdo_mysql`, `intl`, `zip`, `mbstring`, `openssl`, `json`.
+Стек: PHP ≥ 8.2 (проверено на 8.5), MySQL 8 / MariaDB 10.6+ (проверено на MariaDB 10.11), Apache/Nginx с PHP-FPM. Убедитесь, что включены расширения `pdo_mysql`, `intl`, `zip`, `mbstring`, `openssl`, `json`.
 
-1. **Код.** Загрузите содержимое репозитория (кроме `vendor/`, `node_modules/`, `.env`, `config/local/`, `tests/_output/`) в каталог проекта. `web/` — документный корень (document root). Каталогам `config/`, `vendor/`, `runtime/`, `migrations/` не должен быть доступен прямой HTTP-доступ: при document root `web/` они уже вне корня; если хостинг отдаёт корень проекта, запретите их через `.htaccess`/Rules (Nginx — локации с `deny all`). Скрытые файлы (`.env`, `.git`) тоже должны быть закрыты.
+В репозитории есть `.htaccess` в корне (переписывает запросы в `web/`, закрывает служебные каталоги и скрытые файлы, кроме `.well-known`) и `web/.htaccess` (фронт-контроллер Yii2, запрет скрытых файлов). На LITE.HOST (LiteSpeed) специфические для хостинга дополнения `web/.htaccess` — `AddHandler application/x-httpd-php-8.5 .php` и `SetEnv` (`YII_ENV`, `DB_*`, `COOKIE_VALIDATION_KEY`); именных tz-таблиц у хостера нет, поэтому `config/db.php` уже использует `+03:00`.
+
+1. **Код.** Загрузите содержимое репозитория (кроме `vendor/`, `node_modules/`, `.env`, `config/local/`, `tests/_output/`) в каталог проекта. `web/` — документный корень (document root). Каталогам `config/`, `vendor/`, `runtime/`, `migrations/` не должен быть доступен прямой HTTP-доступ: при document root `web/` они уже вне корня; если хостинг отдаёт корень проекта, их закрывает корневой `.htaccess` (Nginx — локации с `deny all`). Скрытые файлы (`.env`, `.git`) тоже закрыты правилами `.htaccess`.
 2. **Зависимости.** На хосте: `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`. В `composer.json` задан `config.platform.php = 8.5.0`: на хостинге с PHP 8.2/8.4 перед установкой уберите оверрайд (`composer config --unset platform.php`) либо загрузите уже собранный `vendor/` из Docker-окружения. dev-зависимости (Codeception, PHPStan, PHP-CS-Fixer, yii2-debug) на продакшен не нужны.
 3. **БД.** Создайте базу и пользователя в панели хостинга. Параметры передайте через переменные окружения `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` (читаются в `config/db.php`). Секреты можно положить в `config/local/web.php` и `config/local/console.php` — они не в git и автоматически подключаются конфигами.
 4. **Миграции.** `php yii migrate --interactive=0` (консольное приложение `config/console.php`). Демо-сид уже входит в миграции; для чистого продакшена удалите или отключите `migrations/m261206_110000_seed_demo_data.php` и внесите свои данные.
-5. **Часовой пояс.** В Docker tz-таблицы загружаются при сборке образа MySQL (`docker/mysql/Dockerfile`), `config/db.php` выполняет `SET time_zone = 'Europe/Moscow'`. На shared-хостинге именной пояс может отсутствовать — тогда `SET time_zone = 'Europe/Moscow'` упадёт с ошибкой. Два варианта: попросить хостера загрузить tz-таблицы в БД (`mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql mysql`) или перейти на числовой оффсет. Для второго замените в `config/db.php` строку
-
-   ```php
-   $connection->createCommand("SET time_zone = 'Europe/Moscow'")->execute();
-   ```
-
-   на
-
-   ```php
-   $connection->createCommand("SET time_zone = '+03:00'")->execute();
-   ```
-
-   МСК не имеет летнего времени, поэтому `+03:00` равнозначен `Europe/Moscow`; даты акций считаются по МСК и в PHP (`config/web.php`, `config/console.php`, `services/Clock.php`).
+5. **Часовой пояс.** В Docker tz-таблицы загружаются при сборке образа MySQL (`docker/mysql/Dockerfile`). `config/db.php` выполняет `SET time_zone = '+03:00'`: МСК не имеет летнего времени, поэтому оффсет равнозначен `Europe/Moscow` и работает в Docker и на shared-хостинге без tz-таблиц. Даты акций считаются по МСК и в PHP (`config/web.php`, `config/console.php`, `services/Clock.php`).
 6. **Фронтенд.** Сборка локально: `cd frontend && npm ci && npm run build`, либо в Docker: `docker compose run --rm node sh -c "cd frontend && npm ci && npm run build"`. Vite пишет в `web/app/` (`frontend/vite.config.js`). Загрузите содержимое `web/app/` на хостинг в `<document_root>/app/`. `web/index.php` (`SiteController::actionIndex`) отдаёт `web/app/index.html`; если сборки нет, страница покажет заглушку.
 7. **Окружение и права.** Установите `YII_ENV=prod` — `web/index.php` выведет `YII_DEBUG=false` (условие `YII_ENV_DEV || YII_ENV_TEST`), debug-модуль не подключится, schema cache в `config/db.php` включится. Если в конфиге БД остаётся `enableSchemaCache = true`, на хостинге нужен настроенный component `cache` (файловый/Redis/APCu) в `config/local/web.php` и `config/local/console.php`; иначе отключите `enableSchemaCache`. Каталог `runtime/` должен быть доступен для записи PHP-процессу; `web/assets/` — тоже. `COOKIE_VALIDATION_KEY` задайте длинной случайной строкой.
 

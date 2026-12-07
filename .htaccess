@@ -1,0 +1,27 @@
+# Корень проекта как документный корень: отдаём только содержимое web/.
+Options -Indexes
+
+RewriteEngine On
+
+# ACME-проверки .well-known должны оставаться доступными.
+RewriteRule ^\.well-known - [L]
+
+# Прямой доступ к служебным каталогам запрещён до ревайта.
+RewriteRule ^(config|vendor|controllers|models|services|repositories|dto|forms|migrations|tests|runtime|build|docker|frontend)(/|$) - [F,L]
+
+RewriteCond %{REQUEST_URI} !^/\.well-known
+RewriteCond %{REQUEST_URI} !^/web/
+RewriteRule ^(.*)$ web/$1 [L]
+
+# Скрытые файлы (.env, .git и т.п.) не отдаём.
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+    <FilesMatch "^\.">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>
