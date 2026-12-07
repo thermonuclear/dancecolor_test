@@ -53,8 +53,8 @@ $config = [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
-                'POST api/cart/calculate' => 'api/calculate',
-                'GET api/catalog' => 'api/catalog',
+                'api/cart/calculate' => 'api/calculate',
+                'api/catalog' => 'api/catalog',
             ],
         ],
         'log' => [

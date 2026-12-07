@@ -23,17 +23,7 @@ final class JsonErrorHandler extends ErrorHandler
     {
         /** @var Application $app */
         $app = Yii::$app;
-        $request = $app->getRequest();
         $status = $exception instanceof HttpException ? $exception->statusCode : 500;
-
-        // Verb-правило не совпадает при другом методе, и запрос доходит до 404.
-        if ($status === 404
-            && strtoupper($request->getMethod()) !== 'POST'
-            && trim($request->getPathInfo(), '/') === 'api/cart/calculate'
-        ) {
-            $status = 405;
-            $app->getResponse()->getHeaders()->set('Allow', 'POST');
-        }
 
         $codes = [
             400 => 'bad_request',
