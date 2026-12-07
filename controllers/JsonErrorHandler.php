@@ -21,7 +21,20 @@ final class JsonErrorHandler extends ErrorHandler
      */
     protected function renderException($exception): void
     {
+        /** @var Application $app */
+        $app = Yii::$app;
+        $request = $app->getRequest();
         $status = $exception instanceof HttpException ? $exception->statusCode : 500;
+
+        // Verb-правило не совпадает при другом методе, и запрос доходит до 404.
+        if ($status === 404
+            && strtoupper($request->getMethod()) !== 'POST'
+            && trim($request->getPathInfo(), '/') === 'api/cart/calculate'
+        ) {
+            $status = 405;
+            $app->getResponse()->getHeaders()->set('Allow', 'POST');
+        }
+
         $codes = [
             400 => 'bad_request',
             401 => 'unauthorized',
@@ -32,15 +45,17 @@ final class JsonErrorHandler extends ErrorHandler
             500 => 'internal_error',
         ];
 
-        /** @var Application $app */
-        $app = Yii::$app;
         $response = $app->getResponse();
         $response->setStatusCode($status);
         $response->format = Response::FORMAT_JSON;
+        $message = match ($status) {
+            405 => 'Метод не поддерживается',
+            default => $status >= 500 ? 'Внутренняя ошибка сервера' : $exception->getMessage(),
+        };
         $response->data = [
             'error' => [
                 'code' => $codes[$status] ?? 'error',
-                'message' => $status >= 500 ? 'Внутренняя ошибка сервера' : $exception->getMessage(),
+                'message' => $message,
             ],
         ];
         $response->send();

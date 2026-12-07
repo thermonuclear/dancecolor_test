@@ -131,6 +131,98 @@ final class CartApiTest extends Unit
         }
     }
 
+    /**
+     * Сырые значения полей проверяются до попадания в DTO.
+     */
+    public function testRawInputTypesAreValidated(): void
+    {
+        $cases = [
+            ['customer_id' => 1.5, 'field' => 'customer_id'],
+            ['customer_id' => 2.7, 'field' => 'customer_id'],
+            ['customer_id' => true, 'field' => 'customer_id'],
+            ['customer_id' => 'abc', 'field' => 'customer_id'],
+            ['promocode' => ['SAVE10'], 'field' => 'promocode'],
+            ['delivery' => ['standard'], 'field' => 'delivery'],
+        ];
+
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        foreach ($cases as $case) {
+            $field = $case['field'];
+            unset($case['field']);
+            $this->tester->sendPost('/api/cart/calculate', $case + [
+                'delivery' => 'standard',
+                'items' => [['product_id' => 1, 'qty' => 1]],
+            ]);
+
+            $this->tester->seeResponseCodeIs(422);
+            $this->tester->seeResponseIsJson();
+            /** @var array<string, mixed> $response */
+            $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+            $this->assertSame('validation_failed', $response['error']['code']);
+            $this->assertArrayHasKey($field, $response['error']['details']);
+        }
+    }
+
+    /**
+     * Числовая строка customer_id остаётся допустимой.
+     */
+    public function testNumericStringCustomerIdIsAccepted(): void
+    {
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'customer_id' => '1',
+            'delivery' => 'standard',
+            'items' => [['product_id' => 1, 'qty' => 1]],
+        ]);
+
+        $this->tester->seeResponseCodeIs(200);
+        /** @var array<string, mixed> $response */
+        $response = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(35, $response['lines'][0]['discount_percent']);
+        $this->assertSame('category', $response['lines'][0]['discount_source']);
+
+        // Гость получает только скидку категории.
+        $this->tester->sendPost('/api/cart/calculate', [
+            'delivery' => 'standard',
+            'items' => [['product_id' => 1, 'qty' => 1]],
+        ]);
+        /** @var array<string, mixed> $guest */
+        $guest = json_decode($this->tester->grabResponse(), true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertSame(30, $guest['lines'][0]['discount_percent']);
+    }
+
+    /**
+     * Методы запросов ограничены verb-фильтром.
+     */
+    public function testHttpVerbEnforcement(): void
+    {
+        $this->tester->sendPost('/api/catalog');
+        $this->tester->seeResponseCodeIs(405);
+        $this->tester->seeResponseIsJson();
+        $this->tester->seeResponseContainsJson([
+            'error' => ['code' => 'method_not_allowed', 'message' => 'Метод не поддерживается'],
+        ]);
+
+        $this->tester->sendGet('/api/cart/calculate');
+        $this->tester->seeResponseCodeIs(405);
+        $this->tester->seeResponseIsJson();
+        $this->tester->seeResponseContainsJson(['error' => ['code' => 'method_not_allowed']]);
+
+        // Разрешённые методы продолжают работать.
+        $this->tester->sendGet('/api/catalog');
+        $this->tester->seeResponseCodeIs(200);
+
+        $this->tester->haveHttpHeader('Content-Type', 'application/json');
+        $this->tester->sendPost('/api/cart/calculate', [
+            'delivery' => 'standard',
+            'items' => [['product_id' => 1, 'qty' => 1]],
+        ]);
+        $this->tester->seeResponseCodeIs(200);
+    }
+
     public function testQtyAtLimitIsAccepted(): void
     {
         $this->tester->haveHttpHeader('Content-Type', 'application/json');

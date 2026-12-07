@@ -10,6 +10,7 @@ use app\services\CartException;
 use app\services\CatalogService;
 use Yii;
 use yii\base\Module;
+use yii\filters\VerbFilter;
 use yii\web\Application;
 use yii\web\Controller;
 use yii\web\Response;
@@ -33,6 +34,22 @@ final class ApiController extends Controller
         $config = [],
     ) {
         parent::__construct($id, $module, $config);
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public function behaviors(): array
+    {
+        return [
+            'verbs' => [
+                'class' => VerbFilter::class,
+                'actions' => [
+                    'catalog' => ['GET'],
+                    'calculate' => ['POST'],
+                ],
+            ],
+        ];
     }
 
     public function beforeAction($action): bool

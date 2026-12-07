@@ -15,9 +15,22 @@ use yii\base\Model;
  */
 final class CartRequestForm extends Model
 {
-    public ?int $customer_id = null;
-    public ?string $promocode = null;
-    public ?string $delivery = null;
+    /**
+     * Сырые значения запроса: типы проверяются правилами валидации.
+     *
+     * @var mixed
+     */
+    public mixed $customer_id = null;
+
+    /**
+     * @var mixed
+     */
+    public mixed $promocode = null;
+
+    /**
+     * @var mixed
+     */
+    public mixed $delivery = null;
 
     /**
      * @var mixed
@@ -79,7 +92,8 @@ final class CartRequestForm extends Model
             return;
         }
 
-        if ($this->customers->findById($this->customer_id) === null) {
+        $id = is_int($this->customer_id) || is_string($this->customer_id) ? (int) $this->customer_id : null;
+        if ($id === null || $this->customers->findById($id) === null) {
             $this->addError($attribute, 'Покупатель не найден');
         }
     }
@@ -146,10 +160,21 @@ final class CartRequestForm extends Model
      */
     public function toCartInput(): CartInput
     {
-        if ($this->normalizedItems === null || $this->delivery === null) {
+        if ($this->normalizedItems === null || !is_string($this->delivery)) {
             throw new LogicException('Форма не прошла валидацию');
         }
 
-        return new CartInput($this->customer_id, $this->promocode, $this->delivery, $this->normalizedItems);
+        $customerId = $this->customer_id;
+        $promocode = $this->promocode;
+        if (!is_int($customerId) && !is_string($customerId) && $customerId !== null) {
+            throw new LogicException('Форма не прошла валидацию');
+        }
+
+        return new CartInput(
+            $customerId === null ? null : (int) $customerId,
+            is_string($promocode) ? $promocode : null,
+            $this->delivery,
+            $this->normalizedItems,
+        );
     }
 }
