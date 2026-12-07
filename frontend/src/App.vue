@@ -2,17 +2,19 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { calculateCart, getCatalog } from './api.js'
 import { money } from './format.js'
+import { loadState, saveState } from './storage.js'
 import ProductCard from './components/ProductCard.vue'
 import OrderSummary from './components/OrderSummary.vue'
 
 // Каталог и корзина на одной странице: слева выбор, справа — живой расчёт.
+const saved = loadState() ?? { items: [], customerId: null, delivery: 'standard', promo: '' }
 const catalog = ref(null)
 const loadingCatalog = ref(true)
 const catalogError = ref('')
-const cart = ref(new Map()) // product_id -> qty
-const customerId = ref(null)
-const promoInput = ref('')
-const deliveryMethod = ref('standard')
+const cart = ref(new Map(saved.items)) // product_id -> qty
+const customerId = ref(saved.customerId)
+const promoInput = ref(saved.promo)
+const deliveryMethod = ref(saved.delivery)
 const result = ref(null)
 const calculating = ref(false)
 const calcError = ref('')
@@ -33,6 +35,16 @@ const shortfall = computed(() => (result.value?.promo?.reason === 'min_order_amo
   : 0))
 const promoApplied = computed(() => result.value?.promo?.applied === true)
 const registeredDiscount = computed(() => Number(catalog.value?.registered_discount_percent || 0))
+
+// Сохраняем корзину и параметры заказа сразу, без задержки расчёта.
+function persist() {
+  saveState({
+    items: [...cart.value],
+    customerId: customerId.value,
+    delivery: deliveryMethod.value,
+    promo: promoInput.value,
+  })
+}
 
 // Пересчёт с задержкой: быстрое изменение количества не шлёт лишние запросы.
 let debounceTimer = null
@@ -97,11 +109,27 @@ function removeFromCart(id) {
   cart.value = next
 }
 
+// После загрузки каталога убираем несуществующие и подарочные позиции, а также неизвестного покупателя.
+function pruneRestored() {
+  const next = new Map()
+  for (const [id, qty] of cart.value) {
+    const product = productMap.value.get(id)
+    if (product && !product.is_gift) next.set(id, qty)
+  }
+  if (next.size !== cart.value.size) cart.value = next
+  if (customerId.value !== null && !customers.value.some((customer) => customer.id === customerId.value)) {
+    customerId.value = null
+  }
+  persist()
+  scheduleCalculate()
+}
+
 async function loadCatalog() {
   loadingCatalog.value = true
   catalogError.value = ''
   try {
     catalog.value = await getCatalog()
+    pruneRestored()
   } catch (error) {
     catalogError.value = error.message
   } finally {
@@ -109,7 +137,10 @@ async function loadCatalog() {
   }
 }
 
-watch([cart, customerId, promoInput, deliveryMethod], scheduleCalculate)
+watch([cart, customerId, promoInput, deliveryMethod], () => {
+  persist()
+  scheduleCalculate()
+})
 onMounted(loadCatalog)
 </script>
 
