@@ -109,6 +109,11 @@ function removeFromCart(id) {
   cart.value = next
 }
 
+// Полная очистка корзины: параметры заказа остаются как есть.
+function clearCart() {
+  cart.value = new Map()
+}
+
 // После загрузки каталога убираем несуществующие и подарочные позиции, а также неизвестного покупателя.
 function pruneRestored() {
   const next = new Map()
@@ -215,8 +220,16 @@ onMounted(loadCatalog)
         <section class="section">
           <div class="section__head">
             <h2 class="section__title section__title--small">Товары в корзине</h2>
-            <span v-if="!cartEmpty" class="muted">{{ cartItems.reduce((n, item) => n + item.qty, 0)}}
-              шт. на {{ money(rawSubtotal) }}</span>
+            <div class="section__actions">
+              <span v-if="!cartEmpty" class="muted">{{ cartItems.reduce((n, item) => n + item.qty, 0)}}
+                шт. на {{ money(rawSubtotal) }}</span>
+              <button
+                v-if="!cartEmpty"
+                type="button"
+                class="button button--ghost button--clear"
+                @click="clearCart"
+              >Очистить корзину</button>
+            </div>
           </div>
 
           <div v-if="cartEmpty" class="state">Корзина пуста. Добавьте товары из каталога ниже.</div>
